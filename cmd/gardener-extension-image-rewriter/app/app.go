@@ -11,6 +11,7 @@ import (
 	extensionscontroller "github.com/gardener/gardener/extensions/pkg/controller"
 	heartbeatcontroller "github.com/gardener/gardener/extensions/pkg/controller/heartbeat"
 	"github.com/gardener/gardener/extensions/pkg/util"
+	extensionsv1alpha1 "github.com/gardener/gardener/pkg/apis/extensions/v1alpha1"
 	gardenerhealthz "github.com/gardener/gardener/pkg/healthz"
 	"github.com/spf13/cobra"
 	corev1 "k8s.io/api/core/v1"
@@ -86,6 +87,11 @@ func (o *Options) run(ctx context.Context) error {
 	scheme := mgr.GetScheme()
 	if err := extensionscontroller.AddToScheme(scheme); err != nil {
 		return fmt.Errorf("could not update manager scheme: %w", err)
+	}
+
+	// Register the Cluster informer before starting the manager so readiness waits for its cache to sync.
+	if _, err := mgr.GetCache().GetInformer(ctx, &extensionsv1alpha1.Cluster{}); err != nil {
+		return fmt.Errorf("could not register Cluster informer: %w", err)
 	}
 
 	o.heartbeatOptions.Completed().Apply(&heartbeatcontroller.DefaultAddOptions)
