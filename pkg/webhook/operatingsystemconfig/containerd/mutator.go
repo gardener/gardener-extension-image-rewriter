@@ -10,7 +10,6 @@ import (
 	"path/filepath"
 	"slices"
 
-	extensionscontroller "github.com/gardener/gardener/extensions/pkg/controller"
 	extensionswebhook "github.com/gardener/gardener/extensions/pkg/webhook"
 	extensionsv1alpha1 "github.com/gardener/gardener/pkg/apis/extensions/v1alpha1"
 	"k8s.io/utils/ptr"
@@ -29,9 +28,12 @@ type mutator struct {
 func (m *mutator) Mutate(ctx context.Context, new, _ client.Object) error {
 	log := logf.FromContext(ctx)
 
-	cluster, err := extensionscontroller.GetCluster(ctx, m.client, new.GetNamespace())
-	if err != nil {
-		return fmt.Errorf("failed to get cluster: %w", err)
+	controlPlanes := &extensionsv1alpha1.ControlPlaneList{}
+	if err := m.client.List(ctx, controlPlanes, client.InNamespace(new.GetNamespace()), client.Limit(2)); err != nil {
+		return fmt.Errorf("failed to list control planes: %w", err)
+	}
+	if len(controlPlanes.Items) != 1 {
+		return fmt.Errorf("expected exactly one control plane in namespace %q, got %d", new.GetNamespace(), len(controlPlanes.Items))
 	}
 
 	osc, ok := new.(*extensionsv1alpha1.OperatingSystemConfig)
@@ -44,8 +46,8 @@ func (m *mutator) Mutate(ctx context.Context, new, _ client.Object) error {
 	}
 
 	var (
-		shootProvider = cluster.Shoot.Spec.Provider.Type
-		shootRegion   = cluster.Shoot.Spec.Region
+		shootProvider = controlPlanes.Items[0].Spec.Type
+		shootRegion   = controlPlanes.Items[0].Spec.Region
 	)
 
 	switch osc.Spec.Purpose {

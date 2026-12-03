@@ -89,9 +89,9 @@ func (o *Options) run(ctx context.Context) error {
 		return fmt.Errorf("could not update manager scheme: %w", err)
 	}
 
-	// Register the Cluster informer before starting the manager so readiness waits for its cache to sync.
-	if _, err := mgr.GetCache().GetInformer(ctx, &extensionsv1alpha1.Cluster{}); err != nil {
-		return fmt.Errorf("could not register Cluster informer: %w", err)
+	// Register the ControlPlane informer before starting the manager so readiness waits for its cache to sync.
+	if _, err := mgr.GetCache().GetInformer(ctx, &extensionsv1alpha1.ControlPlane{}); err != nil {
+		return fmt.Errorf("could not register ControlPlane informer: %w", err)
 	}
 
 	o.heartbeatOptions.Completed().Apply(&heartbeatcontroller.DefaultAddOptions)

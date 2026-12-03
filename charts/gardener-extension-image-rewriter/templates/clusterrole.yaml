@@ -11,7 +11,8 @@ rules:
 - apiGroups:
   - extensions.gardener.cloud
   resources:
-  - clusters
+  - clusters # TODO(timuthy): Remove this permission after v0.13.0 has been released.
+  - controlplanes
   verbs:
   - get
   - list

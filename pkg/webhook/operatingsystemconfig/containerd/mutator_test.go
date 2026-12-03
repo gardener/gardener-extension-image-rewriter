@@ -29,9 +29,9 @@ var _ = Describe("Mutator", func() {
 		config  *v1alpha1.Configuration
 		mutator extensionswebhook.Mutator
 
-		namespace string
-		cluster   *extensionsv1alpha1.Cluster
-		osc       *extensionsv1alpha1.OperatingSystemConfig
+		namespace    string
+		controlPlane *extensionsv1alpha1.ControlPlane
+		osc          *extensionsv1alpha1.OperatingSystemConfig
 	)
 
 	BeforeEach(func() {
@@ -77,27 +77,18 @@ var _ = Describe("Mutator", func() {
 
 		namespace = "shoot--test--local"
 
-		cluster = &extensionsv1alpha1.Cluster{
+		controlPlane = &extensionsv1alpha1.ControlPlane{
 			ObjectMeta: metav1.ObjectMeta{
-				Name: namespace,
+				Name:      "local",
+				Namespace: namespace,
 			},
-			Spec: extensionsv1alpha1.ClusterSpec{
-				Shoot: runtime.RawExtension{
-					Raw: []byte(`{
-  "apiVersion": "core.gardener.cloud/v1beta1",
-  "kind": "Shoot",
-  "spec": {
-	"provider": {
-	  "type": "local"
-    },
-	"region": "north"
-  }
-}`),
-				},
+			Spec: extensionsv1alpha1.ControlPlaneSpec{
+				DefaultSpec: extensionsv1alpha1.DefaultSpec{Type: "local"},
+				Region:      "north",
 			},
 		}
 
-		Expect(fakeClient.Create(ctx, cluster)).To(Succeed())
+		Expect(fakeClient.Create(ctx, controlPlane)).To(Succeed())
 
 		osc = &extensionsv1alpha1.OperatingSystemConfig{
 			ObjectMeta: metav1.ObjectMeta{
@@ -113,6 +104,19 @@ var _ = Describe("Mutator", func() {
 	})
 
 	Describe("#Mutate", func() {
+		It("should fail when no control plane exists in the OSC namespace", func() {
+			osc.Namespace = "shoot--test--other"
+			Expect(mutator.Mutate(ctx, osc, nil)).To(MatchError(`expected exactly one control plane in namespace "shoot--test--other", got 0`))
+		})
+
+		It("should fail when multiple control planes exist in the OSC namespace", func() {
+			other := controlPlane.DeepCopy()
+			other.Name = "other"
+			other.ResourceVersion = ""
+			Expect(fakeClient.Create(ctx, other)).To(Succeed())
+			Expect(mutator.Mutate(ctx, osc, nil)).To(MatchError(`expected exactly one control plane in namespace "shoot--test--local", got 2`))
+		})
+
 		Context("Provision OperatingSystemConfig", func() {
 			BeforeEach(func() {
 				osc.Spec.Purpose = extensionsv1alpha1.OperatingSystemConfigPurposeProvision
@@ -154,25 +158,14 @@ var _ = Describe("Mutator", func() {
 
 			It("should leave OperatingSystemConfig files unchanged when no configuration matches", func() {
 				oscCopy := osc.DeepCopy()
-				oscCopy.Namespace = "other-namespace"
+				oscCopy.Namespace = "shoot--other--local"
 
-				clusterCopy := cluster.DeepCopy()
-				clusterCopy.ResourceVersion = ""
-				clusterCopy.Name = oscCopy.Namespace
-				clusterCopy.Spec.Shoot = runtime.RawExtension{
-					Raw: []byte(`{
-  "apiVersion": "core.gardener.cloud/v1beta1",
-  "kind": "Shoot",
-  "spec": {
-	"provider": {
-	  "type": "local"
-    },
-	"region": "south-west"
-  }
-}`),
-				}
+				controlPlaneCopy := controlPlane.DeepCopy()
+				controlPlaneCopy.ResourceVersion = ""
+				controlPlaneCopy.Namespace = oscCopy.Namespace
+				controlPlaneCopy.Spec.Region = "south-west"
 
-				Expect(fakeClient.Create(ctx, clusterCopy)).To(Succeed())
+				Expect(fakeClient.Create(ctx, controlPlaneCopy)).To(Succeed())
 
 				Expect(mutator.Mutate(ctx, oscCopy, nil)).To(Succeed())
 
@@ -241,25 +234,14 @@ var _ = Describe("Mutator", func() {
 
 			It("should leave OperatingSystemConfig containerd unchanged when no configuration matches", func() {
 				oscCopy := osc.DeepCopy()
-				oscCopy.Namespace = "other-namespace"
+				oscCopy.Namespace = "shoot--other--local"
 
-				clusterCopy := cluster.DeepCopy()
-				clusterCopy.ResourceVersion = ""
-				clusterCopy.Name = oscCopy.Namespace
-				clusterCopy.Spec.Shoot = runtime.RawExtension{
-					Raw: []byte(`{
-  "apiVersion": "core.gardener.cloud/v1beta1",
-  "kind": "Shoot",
-  "spec": {
-	"provider": {
-	  "type": "local"
-    },
-	"region": "south-west"
-  }
-}`),
-				}
+				controlPlaneCopy := controlPlane.DeepCopy()
+				controlPlaneCopy.ResourceVersion = ""
+				controlPlaneCopy.Namespace = oscCopy.Namespace
+				controlPlaneCopy.Spec.Region = "south-west"
 
-				Expect(fakeClient.Create(ctx, clusterCopy)).To(Succeed())
+				Expect(fakeClient.Create(ctx, controlPlaneCopy)).To(Succeed())
 
 				Expect(mutator.Mutate(ctx, oscCopy, nil)).To(Succeed())
 
