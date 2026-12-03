@@ -34,11 +34,19 @@ var ociImagePattern = regexp.MustCompile(`\b[\w\-\.\/]+:(?:[\w\.\-]+@sha256:[a-f
 func (m *mutator) Mutate(ctx context.Context, new, _ client.Object) error {
 	log := logf.FromContext(ctx)
 
+	// Get the shoot provider and region from the ControlPlane, instead of using the significantly bigger Cluster resource.
+	// Retrieving and decoding the Cluster resource caused a significant increase in memory usage and CPU load,
+	// especially when multiple OperatingSystemConfig resources were being reconciled simultaneously.
 	controlPlanes := &extensionsv1alpha1.ControlPlaneList{}
 	if err := m.client.List(ctx, controlPlanes, client.InNamespace(new.GetNamespace()), client.Limit(2)); err != nil {
 		return fmt.Errorf("failed to list control planes: %w", err)
 	}
-	if len(controlPlanes.Items) != 1 {
+	if len(controlPlanes.Items) == 0 {
+		// Self-hosted shoot clusters with unmanaged infrastructure do not have a ControlPlane resource, so we skip mutation in this case.
+		log.Info("No control plane found, skipping mutation", "namespace", new.GetNamespace())
+		return nil
+	}
+	if len(controlPlanes.Items) > 1 {
 		return fmt.Errorf("expected exactly one control plane in namespace %q, got %d", new.GetNamespace(), len(controlPlanes.Items))
 	}
 

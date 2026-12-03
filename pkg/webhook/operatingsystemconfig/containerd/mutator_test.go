@@ -104,9 +104,11 @@ var _ = Describe("Mutator", func() {
 	})
 
 	Describe("#Mutate", func() {
-		It("should fail when no control plane exists in the OSC namespace", func() {
-			osc.Namespace = "shoot--test--other"
-			Expect(mutator.Mutate(ctx, osc, nil)).To(MatchError(`expected exactly one control plane in namespace "shoot--test--other", got 0`))
+		It("should skip provision mutation when no control plane exists in the OSC namespace", func() {
+			original := osc.DeepCopy()
+
+			Expect(mutator.Mutate(ctx, osc, nil)).To(Succeed())
+			Expect(osc).To(Equal(original))
 		})
 
 		It("should fail when multiple control planes exist in the OSC namespace", func() {
