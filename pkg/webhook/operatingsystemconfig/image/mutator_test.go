@@ -31,7 +31,7 @@ var _ = Describe("Mutator", func() {
 		mutator extensionswebhook.Mutator
 
 		namespace           string
-		cluster             *extensionsv1alpha1.Cluster
+		controlPlane        *extensionsv1alpha1.ControlPlane
 		nodeAgentInlineData string
 		osc                 *extensionsv1alpha1.OperatingSystemConfig
 	)
@@ -72,27 +72,18 @@ var _ = Describe("Mutator", func() {
 
 		namespace = "shoot--test--local"
 
-		cluster = &extensionsv1alpha1.Cluster{
+		controlPlane = &extensionsv1alpha1.ControlPlane{
 			ObjectMeta: metav1.ObjectMeta{
-				Name: namespace,
+				Name:      "local",
+				Namespace: namespace,
 			},
-			Spec: extensionsv1alpha1.ClusterSpec{
-				Shoot: runtime.RawExtension{
-					Raw: []byte(`{
-  "apiVersion": "core.gardener.cloud/v1beta1",
-  "kind": "Shoot",
-  "spec": {
-	"provider": {
-	  "type": "local"
-    },
-	"region": "north"
-  }
-}`),
-				},
+			Spec: extensionsv1alpha1.ControlPlaneSpec{
+				DefaultSpec: extensionsv1alpha1.DefaultSpec{Type: "local"},
+				Region:      "north",
 			},
 		}
 
-		Expect(fakeClient.Create(ctx, cluster)).To(Succeed())
+		Expect(fakeClient.Create(ctx, controlPlane)).To(Succeed())
 
 		nodeAgentInlineData = gardenerutils.EncodeBase64([]byte("this is a test for image gardener.cloud/gardener-project/node-agent:latest"))
 
@@ -133,6 +124,21 @@ var _ = Describe("Mutator", func() {
 	})
 
 	Describe("#Mutate", func() {
+		It("should skip provision mutation when no control plane exists in the OSC namespace", func() {
+			original := osc.DeepCopy()
+
+			Expect(mutator.Mutate(ctx, osc, nil)).To(Succeed())
+			Expect(osc).To(Equal(original))
+		})
+
+		It("should fail when multiple control planes exist in the OSC namespace", func() {
+			other := controlPlane.DeepCopy()
+			other.Name = "other"
+			other.ResourceVersion = ""
+			Expect(fakeClient.Create(ctx, other)).To(Succeed())
+			Expect(mutator.Mutate(ctx, osc, nil)).To(MatchError(`expected exactly one control plane in namespace "shoot--test--local", got 2`))
+		})
+
 		Context("Provision OperatingSystemConfig", func() {
 			BeforeEach(func() {
 				osc.Spec.Purpose = extensionsv1alpha1.OperatingSystemConfigPurposeProvision
