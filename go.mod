@@ -18,7 +18,7 @@ require (
 	k8s.io/client-go v0.36.7
 	k8s.io/code-generator v0.36.7
 	k8s.io/component-base v0.36.7
-	k8s.io/utils v0.0.0-20261203222508-229abab9d2c4
+	k8s.io/utils v0.0.0-20261209134722-0fdc4ec4e9cd
 	sigs.k8s.io/controller-runtime v0.24.1
 )
 
