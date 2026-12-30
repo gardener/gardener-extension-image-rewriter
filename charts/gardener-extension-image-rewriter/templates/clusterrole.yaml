@@ -21,11 +21,18 @@ rules:
   - extensions.gardener.cloud
   resources:
   - extensions
-  - extensions/status
   verbs:
   - get
   - list
   - watch
+- apiGroups:
+  - extensions.gardener.cloud
+  resources:
+  - extensions
+  - extensions/status
+  resourceNames:
+  - image-rewriter
+  verbs:
   - update
   - patch
 - apiGroups:
@@ -81,11 +88,19 @@ rules:
   - ""
   resources:
   - namespaces
-  - pods
   verbs:
   - get
   - list
   - watch
+{{- if .Values.overwrites }}
+- apiGroups:
+  - ""
+  resources:
+  - pods
+  verbs:
+  - list
+  - watch
+{{- end }}
 - apiGroups:
   - coordination.k8s.io
   resources:
